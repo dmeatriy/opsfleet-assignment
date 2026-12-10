@@ -102,11 +102,6 @@ Expect an empty queue and 102 completed jobs. Check NodeClaims until the last em
 
 The repeat run on December 10, 2026 used KEDA 2.21.1 on EKS 1.37. The EC2 API confirmed that all three worker instances were Graviton Spot (`c9g.large` and `c9gd.large`).
 
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/keda-scaling-dark.png">
-  <img src="docs/keda-scaling.png" alt="Ready workers and Spot NodeClaims follow the same four checkpoints from 0 to 1, then 3, then back to 0.">
-</picture>
-
 | Stage | Observed result | Elapsed time |
 | --- | --- | --- |
 | Empty queue | 0 workers and 0 Spot NodeClaims | Before load |
@@ -116,6 +111,13 @@ The repeat run on December 10, 2026 used KEDA 2.21.1 on EKS 1.37. The EC2 API co
 | Idle | 0 workers and 0 Spot NodeClaims while the ScaledObject and NodePool remained active | 168 seconds after the queue drained |
 
 The first trial recorded 101 acknowledgements during scale-in. The repeat used graceful worker termination and a longer HPA scale-down stabilization window. This test measures the response to a synthetic queue backlog.
+
+## Test results at a glance
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/test-results-dark.png">
+  <img src="docs/test-results.png" alt="Ready workers and Spot NodeClaims followed 0, 1, 3, and 0 in the KEDA load test. After the Spot interruption warning, the replacement node became ready in 33 seconds and the replacement pod in 36 seconds.">
+</picture>
 
 ## Remove the proof of concept
 
