@@ -1,0 +1,5 @@
+apiVersion: v2
+name: karpenter-pools
+description: EC2 capacity for the Opsfleet EKS proof of concept
+type: application
+version: 0.1.0

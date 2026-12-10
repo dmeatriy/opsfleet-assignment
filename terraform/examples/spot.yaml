@@ -1,0 +1,58 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: opsfleet-demo
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: spot-amd64
+  namespace: opsfleet-demo
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: spot-amd64
+  template:
+    metadata:
+      labels:
+        app: spot-amd64
+    spec:
+      nodeSelector:
+        kubernetes.io/arch: amd64
+        karpenter.sh/capacity-type: spot
+      containers:
+        - name: architecture
+          image: public.ecr.aws/docker/library/busybox:1.37.0
+          command: [sh, -c, "uname -m; exec sleep 86400"]
+          resources:
+            requests:
+              cpu: 100m
+              memory: 32Mi
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: spot-arm64
+  namespace: opsfleet-demo
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: spot-arm64
+  template:
+    metadata:
+      labels:
+        app: spot-arm64
+    spec:
+      nodeSelector:
+        kubernetes.io/arch: arm64
+        karpenter.sh/capacity-type: spot
+      containers:
+        - name: architecture
+          image: public.ecr.aws/docker/library/busybox:1.37.0
+          command: [sh, -c, "uname -m; exec sleep 86400"]
+          resources:
+            requests:
+              cpu: 100m
+              memory: 32Mi
