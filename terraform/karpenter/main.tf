@@ -59,6 +59,7 @@ module "karpenter" {
   version = "21.30.2"
 
   cluster_name                    = data.aws_eks_cluster.poc.name
+  enable_inline_policy            = true
   create_pod_identity_association = true
   create_instance_profile         = true
 
