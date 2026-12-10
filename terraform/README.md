@@ -88,7 +88,10 @@ Expect an empty queue and 102 completed jobs. Check NodeClaims until the last em
 
 The repeat run on December 10, 2026 used KEDA 2.21.1 on EKS 1.37. The EC2 API confirmed that all three worker instances were Graviton Spot (`c9g.large` and `c9gd.large`).
 
-![Ready workers and Spot NodeClaims follow the same four checkpoints from 0 to 1, then 3, then back to 0.](docs/keda-scaling.png)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/keda-scaling-dark.png">
+  <img src="docs/keda-scaling.png" alt="Ready workers and Spot NodeClaims follow the same four checkpoints from 0 to 1, then 3, then back to 0.">
+</picture>
 
 | Stage | Observed result | Elapsed time |
 | --- | --- | --- |
