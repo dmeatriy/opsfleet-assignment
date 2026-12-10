@@ -94,7 +94,11 @@ At each checkpoint, the ready-worker count matched the Spot NodeClaim count. Eac
 ---
 config:
   xyChart:
+    height: 320
     showDataLabel: true
+    yAxis:
+      showLabel: false
+      showTick: false
 ---
 xychart-beta
     title "KEDA and Karpenter scaling checkpoints"
