@@ -50,6 +50,20 @@ On December 10, 2026, one OpenTofu apply provisioned EKS 1.37 and Karpenter 1.15
 
 The smoke test repeated before the KEDA run also passed on `c5.large` and `c9gd.large`, both Spot.
 
+## Recover from a Spot interruption
+
+With both demo Deployments ready, we used [AWS Fault Injection Service](https://docs.aws.amazon.com/fis/latest/userguide/fis-tutorial-spot-interruptions.html) on December 10, 2026 in `eu-central-1`. The experiment targeted the exact EC2 instance ARN behind `spot-arm64` and used `aws:ec2:send-spot-instance-interruptions` with `durationBeforeInterruption=PT2M`. AWS FIS resolved one target and completed the experiment.
+
+| Checkpoint | Observed result | Time since Karpenter received the warning |
+| --- | --- | --- |
+| Interruption warning | Karpenter logged `spot_interrupted` and began `CordonAndDrain` on the `c9gd.large` node | 0 s |
+| Replacement requested | Karpenter created a new NodeClaim | ~1 s |
+| Replacement node ready | A new `m6gd.large` joined the `spot` NodePool, and EC2 confirmed Spot capacity | 33 s |
+| Workload recovered | A new `spot-arm64` pod became `Ready` and printed `aarch64` | 36 s |
+| Original instance gone | EC2 reported the original instance as `terminated` | ~60 s, first observed |
+
+The `spot-amd64` pod stayed `Ready` on the same `c5.large` Spot node throughout the observed samples. The timings measure one recovery with a single replica per Deployment.
+
 ## Exercise queue-driven scaling with KEDA
 
 Start with an empty Spot NodePool. If you ran the previous example, delete the `opsfleet-demo` namespace and wait for `kubectl get nodeclaims` to show zero claims. This optional test uses Helm and OpenSSL. KEDA and Redis run on the system node. The worker targets Graviton Spot and requests 1,100 millicores, so each 2-vCPU instance can fit one worker.
