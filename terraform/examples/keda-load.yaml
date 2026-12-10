@@ -1,0 +1,132 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: redis
+  namespace: opsfleet-load
+spec:
+  selector:
+    app: redis
+  ports:
+    - port: 6379
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: redis
+  namespace: opsfleet-load
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: redis
+  template:
+    metadata:
+      labels:
+        app: redis
+    spec:
+      automountServiceAccountToken: false
+      nodeSelector:
+        karpenter.sh/controller: "true"
+      containers:
+        - name: redis
+          image: public.ecr.aws/docker/library/redis:7.4-alpine@sha256:7f7d30b7fdd09467bac58198a1f166dd69789d348d4fe859cccb20e0cf287fbe
+          args: ["redis-server", "--save", "", "--appendonly", "no", "--requirepass", "$(REDISCLI_AUTH)"]
+          env:
+            - name: REDISCLI_AUTH
+              valueFrom:
+                secretKeyRef:
+                  name: redis-auth
+                  key: password
+          readinessProbe:
+            exec:
+              command: [redis-cli, ping]
+          resources:
+            requests:
+              cpu: 50m
+              memory: 64Mi
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: worker
+  namespace: opsfleet-load
+spec:
+  replicas: 0
+  selector:
+    matchLabels:
+      app: worker
+  template:
+    metadata:
+      labels:
+        app: worker
+    spec:
+      automountServiceAccountToken: false
+      terminationGracePeriodSeconds: 15
+      nodeSelector:
+        kubernetes.io/arch: arm64
+        karpenter.sh/capacity-type: spot
+      containers:
+        - name: worker
+          image: public.ecr.aws/docker/library/redis:7.4-alpine@sha256:7f7d30b7fdd09467bac58198a1f166dd69789d348d4fe859cccb20e0cf287fbe
+          env:
+            - name: REDISCLI_AUTH
+              valueFrom:
+                secretKeyRef:
+                  name: redis-auth
+                  key: password
+          command: [sh, -ec]
+          args:
+            - |
+              stopping=0
+              trap 'stopping=1' TERM INT
+              while [ "$stopping" -eq 0 ]; do
+                reply="$(redis-cli -h redis --raw BLPOP opsfleet-jobs 2)"
+                if [ -n "$reply" ]; then
+                  job="$(printf '%s\n' "$reply" | tail -n 1)"
+                  sleep 2
+                  redis-cli -h redis SADD opsfleet-processed "$job" >/dev/null
+                fi
+              done
+          resources:
+            requests:
+              # Two worker pods cannot fit on one 2-vCPU NodePool instance.
+              cpu: 1100m
+              memory: 64Mi
+---
+apiVersion: keda.sh/v1alpha1
+kind: TriggerAuthentication
+metadata:
+  name: redis-auth
+  namespace: opsfleet-load
+spec:
+  secretTargetRef:
+    - parameter: password
+      name: redis-auth
+      key: password
+---
+apiVersion: keda.sh/v1alpha1
+kind: ScaledObject
+metadata:
+  name: worker
+  namespace: opsfleet-load
+spec:
+  scaleTargetRef:
+    name: worker
+  minReplicaCount: 0
+  maxReplicaCount: 3
+  pollingInterval: 5
+  cooldownPeriod: 45
+  advanced:
+    horizontalPodAutoscalerConfig:
+      behavior:
+        scaleDown:
+          stabilizationWindowSeconds: 300
+  triggers:
+    - type: redis
+      metadata:
+        address: redis.opsfleet-load.svc.cluster.local:6379
+        listName: opsfleet-jobs
+        listLength: "20"
+        activationListLength: "0"
+      authenticationRef:
+        name: redis-auth

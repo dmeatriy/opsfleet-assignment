@@ -16,13 +16,16 @@ export TF_VAR_api_cidrs='["203.0.113.10/32"]'
 export KUBECONFIG="$PWD/opsfleet.kubeconfig"
 
 aws sts get-caller-identity
-tofu init
+cp .opentofu.lock.hcl .terraform.lock.hcl
+tofu init -lockfile=readonly
 tofu apply
 aws eks update-kubeconfig --region "$TF_VAR_region" --name "$TF_VAR_cluster_name"
 kubectl wait --for=condition=Ready ec2nodeclass/spot nodepool/spot --timeout=5m
 ```
 
 OpenTofu creates the cluster and its system node before installing Karpenter. Keep the local state file until cleanup completes. The defaults use EKS 1.37, Karpenter 1.15.4, and an explicit Amazon Linux 2023 AMI release. To update the versions, check [EKS versions in your region](https://docs.aws.amazon.com/eks/latest/userguide/kubernetes-versions.html) and the [Karpenter compatibility matrix](https://karpenter.sh/docs/upgrading/compatibility/).
+
+The two CLIs use different provider registry addresses. From a clean checkout, `terraform init -lockfile=readonly` and `terraform validate` passed with Terraform 1.17.3 on Windows and Linux (`amd64`). The deploy commands above use the OpenTofu lock, verified with OpenTofu 1.13.11 on Windows. Keep the generated working copy of `.terraform.lock.hcl` local when deploying with OpenTofu.
 
 ## Run workloads on x86 and Graviton
 
@@ -38,9 +41,73 @@ kubectl -n opsfleet-demo logs deployment/spot-arm64
 
 Both Deployments use the same multi-architecture image. Set `kubernetes.io/arch` in your Pod's `nodeSelector` to `amd64` for x86-64 or `arm64` for Graviton. Keep `karpenter.sh/capacity-type: spot` to request Spot capacity. The example containers print `x86_64` and `aarch64`, respectively. Match each Pod's node to the `spot` capacity type and `spot` NodePool in the node listing.
 
+On December 10, 2026, one OpenTofu apply provisioned EKS 1.37 and Karpenter 1.15.4 in `eu-central-1`. Both Deployments became available, and the EC2 API confirmed Spot capacity for both instances.
+
+| Deployment | `uname -m` | EC2 instance type | Capacity |
+| --- | --- | --- | --- |
+| `spot-amd64` | `x86_64` | `m5.large` | Spot |
+| `spot-arm64` | `aarch64` | `c9g.large` | Spot |
+
+The smoke test repeated before the KEDA run also passed on `c5.large` and `c9gd.large`, both Spot.
+
+## Exercise queue-driven scaling with KEDA
+
+Start with an empty Spot NodePool. If you ran the previous example, delete the `opsfleet-demo` namespace and wait for `kubectl get nodeclaims` to show zero claims. This optional test uses Helm and OpenSSL. KEDA and Redis run on the system node. The worker targets Graviton Spot and requests 1,100 millicores, so each 2-vCPU instance can fit one worker.
+
+```bash
+helm upgrade --install keda keda --repo https://kedacore.github.io/charts \
+  --version 2.21.1 --namespace keda --create-namespace \
+  --set-string 'nodeSelector.karpenter\.sh/controller=true' --atomic --wait --timeout 5m
+kubectl create namespace opsfleet-load
+printf '%s' "$(openssl rand -hex 32)" | kubectl -n opsfleet-load create secret generic \
+  redis-auth --from-file=password=/dev/stdin
+kubectl apply -f examples/keda-load.yaml
+kubectl -n opsfleet-load rollout status deployment/redis --timeout=3m
+kubectl -n opsfleet-load wait --for=condition=Ready scaledobject/worker --timeout=3m
+
+kubectl -n opsfleet-load exec deployment/redis -- redis-cli RPUSH opsfleet-jobs $(seq 1 12)
+kubectl -n opsfleet-load wait --for=jsonpath='{.status.readyReplicas}'=1 deployment/worker --timeout=5m
+kubectl -n opsfleet-load exec deployment/redis -- redis-cli RPUSH opsfleet-jobs $(seq 13 102)
+kubectl -n opsfleet-load wait --for=jsonpath='{.status.readyReplicas}'=3 deployment/worker --timeout=7m
+kubectl -n opsfleet-load get hpa,pods -o wide
+kubectl get nodeclaims
+```
+
+KEDA targets 20 waiting jobs per worker and caps the deployment at three replicas. Each job simulates two seconds of processing. The worker handles `SIGTERM` so it can acknowledge its current job before exiting. After the queue drains, KEDA scales the deployment to zero and Karpenter removes the empty Spot NodeClaims.
+
+```bash
+kubectl -n opsfleet-load wait --for=jsonpath='{.spec.replicas}'=0 deployment/worker --timeout=8m
+kubectl -n opsfleet-load exec deployment/redis -- redis-cli LLEN opsfleet-jobs
+kubectl -n opsfleet-load exec deployment/redis -- redis-cli SCARD opsfleet-processed
+kubectl get nodeclaims
+```
+
+Expect an empty queue and 102 completed jobs. Check NodeClaims until the last empty node is removed.
+
+### Load test results
+
+The repeat run on December 10, 2026 used KEDA 2.21.1 on EKS 1.37. The EC2 API confirmed that all three worker instances were Graviton Spot (`c9g.large` and `c9gd.large`).
+
+| Stage | Observed result | Elapsed time |
+| --- | --- | --- |
+| Empty queue | 0 workers and 0 Spot NodeClaims | Before load |
+| Added 12 jobs | 1 ready worker and 1 Spot NodeClaim | 46 seconds after the first wave |
+| Added 90 jobs, queue depth 99 | 3 ready workers and 3 Spot NodeClaims | 46 seconds after the second wave |
+| Queue drained | All 102 unique jobs acknowledged | 144 seconds after the first wave |
+| Idle | 0 workers and 0 Spot NodeClaims while the ScaledObject and NodePool remained active | 168 seconds after the queue drained |
+
+The first trial recorded 101 acknowledgements during scale-in. The repeat used graceful worker termination and a longer HPA scale-down stabilization window. This test measures the response to a synthetic queue backlog.
+
 ## Remove the proof of concept
 
 EKS, the system instance, and the NAT gateway incur charges while the environment is idle. Delete the demo and its NodeClaims while the Karpenter controller is still running, then destroy the stack.
+
+If you ran the optional KEDA test, delete its namespace and Helm release first.
+
+```bash
+kubectl delete namespace opsfleet-load --ignore-not-found --timeout=3m
+helm uninstall keda --namespace keda --ignore-not-found --wait --timeout 2m
+```
 
 ```bash
 kubectl delete namespace opsfleet-demo --ignore-not-found --timeout=3m
