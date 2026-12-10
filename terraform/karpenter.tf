@@ -1,26 +1,3 @@
-variable "karpenter_version" {
-  type    = string
-  default = "1.15.4"
-}
-
-variable "ami_alias" {
-  description = "Amazon Linux 2023 alias for Karpenter nodes. Pin a release to hold AMI selection fixed."
-  type        = string
-  default     = "al2023@v20261204"
-}
-
-provider "helm" {
-  kubernetes = {
-    host                   = module.eks.cluster_endpoint
-    cluster_ca_certificate = base64decode(module.eks.cluster_certificate_authority_data)
-    exec = {
-      api_version = "client.authentication.k8s.io/v1beta1"
-      command     = "aws"
-      args        = ["eks", "get-token", "--region", var.region, "--cluster-name", module.eks.cluster_name]
-    }
-  }
-}
-
 module "karpenter" {
   source  = "terraform-aws-modules/eks/aws//modules/karpenter"
   version = "21.30.2"
