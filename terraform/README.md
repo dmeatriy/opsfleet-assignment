@@ -50,6 +50,8 @@ kubectl delete ec2nodeclass spot --ignore-not-found --timeout=5m
 tofu destroy
 ```
 
+If a detached VPC CNI network interface blocks deletion, inspect it with `aws ec2 describe-network-interfaces`. Before deleting it and retrying `tofu destroy`, confirm it belongs to the test VPC, has the cluster's `cluster.k8s.amazonaws.com/name` tag, and is `available` with no attachment and `RequesterManaged: false`.
+
 After destruction completes, confirm the EKS cluster and project-tagged resources are gone, including EC2 instances, volumes, the NAT gateway and its Elastic IP.
 
 ```bash
