@@ -41,12 +41,15 @@ resource "helm_release" "node_pools" {
   name      = "karpenter-pools"
   namespace = module.karpenter.namespace
   chart     = "${path.module}/charts/node-pools"
+  version   = yamldecode(file("${path.module}/charts/node-pools/Chart.yaml")).version
   atomic    = true
+  timeout   = 600
 
   values = [yamlencode({
     discoveryTag    = var.cluster_name
     instanceProfile = module.karpenter.instance_profile_name
     amiAlias        = var.ami_alias
+    kubectlVersion  = "v${var.kubernetes_version}.0"
   })]
 
   depends_on = [helm_release.karpenter]

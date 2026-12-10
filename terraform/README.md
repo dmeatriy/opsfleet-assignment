@@ -4,7 +4,7 @@ This proof of concept uses OpenTofu to deploy Amazon EKS in a dedicated VPC. One
 
 ## Deploy
 
-Use OpenTofu 1.8 or later, AWS CLI v2, and a `kubectl` version within one minor release of the cluster. Use an AWS identity authorized to create EKS, VPC, EC2, IAM, SQS, EventBridge, and CloudWatch Logs resources. An account using EC2 Spot for the first time needs the [EC2 Spot service-linked role](https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/service-linked-roles-spot-instance-requests.html).
+Use OpenTofu 1.8 or later, Bash, AWS CLI v2, and a `kubectl` version within one minor release of the cluster. Use an AWS identity authorized to manage EKS, VPC, EC2, IAM, SQS, EventBridge, and CloudWatch Logs resources. Teardown uses `tag:GetResources` to discover instant EC2 Fleet requests and calls EC2 to describe and delete eligible Fleet requests and network interfaces. An account using EC2 Spot for the first time needs the [EC2 Spot service-linked role](https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/service-linked-roles-spot-instance-requests.html).
 
 Run from `terraform/` in a Bash-compatible shell. Set `AWS_PROFILE` to your AWS CLI profile, and replace the documentation address with the public IPv4 CIDR of the client running OpenTofu and `kubectl`.
 
@@ -121,31 +121,29 @@ The first trial recorded 101 acknowledgements during scale-in. The repeat used g
 
 ## Remove the proof of concept
 
-EKS, the system instance, and the NAT gateway incur charges while the environment is idle. Delete the demo and its NodeClaims while the Karpenter controller is still running, then destroy the stack.
-
-If you ran the optional KEDA test, delete its namespace and Helm release first.
+EKS, the system instance, and the NAT gateway incur charges while idle. Run the following from the same OpenTofu working directory with the AWS profile and state used to deploy it.
 
 ```bash
-kubectl delete namespace opsfleet-load --ignore-not-found --timeout=3m
-helm uninstall keda --namespace keda --ignore-not-found --wait --timeout 2m
-```
-
-```bash
-kubectl delete namespace opsfleet-demo --ignore-not-found --timeout=3m
-kubectl delete nodepool spot --ignore-not-found --timeout=5m
-kubectl delete nodeclaims -l karpenter.sh/nodepool=spot --ignore-not-found --timeout=5m
-kubectl delete ec2nodeclass spot --ignore-not-found --timeout=5m
 tofu destroy
 ```
 
-If a detached VPC CNI network interface blocks deletion, inspect it with `aws ec2 describe-network-interfaces`. Before deleting it and retrying `tofu destroy`, confirm it belongs to the test VPC, has the cluster's `cluster.k8s.amazonaws.com/name` tag, and is `available` with no attachment and `RequesterManaged: false`.
+If you deployed with Terraform, run `terraform destroy` with its original state and lock file.
 
-After destruction completes, confirm the EKS cluster and project-tagged resources are gone, including EC2 instances, volumes, the NAT gateway and its Elastic IP.
+You can leave the demo workloads running. Helm runs a pre-delete Job on the system node that removes the `spot` NodePool and waits for its NodeClaims while Karpenter is still running. The controller then shuts down, and EKS removes the remaining in-cluster objects, including the optional KEDA demo. The NAT gateway and routes stay in place until EKS is gone.
+
+Before VPC deletion, OpenTofu runs a cleanup script that checks the AWS account and VPC ownership tags. It removes eligible detached VPC CNI interfaces and deletes this environment's instant EC2 Fleet requests after the instances have terminated. If cleanup encounters an unexpected state, it reports the error and keeps the remaining state for a retry. On Windows, use Git Bash or make its `bash.exe` available to the OpenTofu process.
+
+If the environment was deployed from an earlier revision, apply this revision once to install the Helm hook and add the cleanup resource to state, then run `tofu destroy`.
+
+On December 10, 2026, one OpenTofu destroy removed all 77 managed resources with two Spot pods ready and the optional KEDA and Redis demo running. The log confirmed that the pre-delete Job completed before Karpenter stopped, EKS finished deleting before NAT removal, and the cleanup hook removed an intentionally detached CNI-tagged interface. The state was empty and the AWS APIs confirmed that the cluster, instances, volumes, VPC, NAT gateway, and Elastic IP were gone. After correcting Fleet discovery, we verified the revised cleanup against the same retired environment and confirmed deletion of both instant Fleet requests.
+
+After destruction completes, `tofu state list` should be empty. You can also check the EKS and EC2 APIs. The tagging API can still show records for recently terminated resources.
 
 ```bash
 aws eks list-clusters --region "$TF_VAR_region" \
   --query "clusters[?@=='$TF_VAR_cluster_name']"
-aws resourcegroupstaggingapi get-resources --region "$TF_VAR_region" \
-  --tag-filters Key=Project,Values=opsfleet-assignment "Key=Environment,Values=$TF_VAR_cluster_name" \
-  --query 'ResourceTagMappingList[].ResourceARN'
+aws ec2 describe-instances --region "$TF_VAR_region" \
+  --filters "Name=tag:Environment,Values=$TF_VAR_cluster_name" \
+    Name=instance-state-name,Values=pending,running,shutting-down,stopping,stopped \
+  --query 'Reservations[].Instances[].InstanceId'
 ```

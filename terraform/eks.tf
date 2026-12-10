@@ -6,7 +6,8 @@ module "eks" {
   kubernetes_version = var.kubernetes_version
   upgrade_policy     = { support_type = "STANDARD" }
 
-  vpc_id                                   = module.vpc.vpc_id
+  # Keep the cleanup dependency while retaining a known VPC ID on existing stacks.
+  vpc_id                                   = terraform_data.vpc_cleanup.input.vpc_id
   subnet_ids                               = module.vpc.private_subnets
   endpoint_private_access                  = true
   endpoint_public_access                   = true

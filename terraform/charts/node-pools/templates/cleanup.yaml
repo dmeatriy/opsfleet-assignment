@@ -1,0 +1,75 @@
+{{- $name := printf "%s-cleanup" .Release.Name -}}
+{{- $image := printf "registry.k8s.io/kubectl:%s" (required "Set kubectlVersion" .Values.kubectlVersion) -}}
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: {{ $name }}
+  namespace: {{ .Release.Namespace }}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: {{ $name }}
+rules:
+  - apiGroups: [karpenter.sh]
+    resources: [nodepools]
+    resourceNames: [spot]
+    verbs: [delete]
+  - apiGroups: [karpenter.sh]
+    resources: [nodepools, nodeclaims]
+    verbs: [get, list, watch]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: {{ $name }}
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: {{ $name }}
+subjects:
+  - kind: ServiceAccount
+    name: {{ $name }}
+    namespace: {{ .Release.Namespace }}
+---
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: {{ $name }}
+  namespace: {{ .Release.Namespace }}
+  annotations:
+    helm.sh/hook: pre-delete
+    helm.sh/hook-delete-policy: before-hook-creation,hook-succeeded
+spec:
+  activeDeadlineSeconds: 540
+  backoffLimit: 0
+  template:
+    spec:
+      serviceAccountName: {{ $name }}
+      restartPolicy: Never
+      nodeSelector:
+        karpenter.sh/controller: "true"
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65532
+        seccompProfile:
+          type: RuntimeDefault
+      initContainers:
+        - name: delete-spot-pool
+          image: {{ $image | quote }}
+          args:
+            - delete
+            - nodepools.karpenter.sh
+            - spot
+            - --cascade=foreground
+            - --ignore-not-found
+            - --timeout=7m
+      containers:
+        - name: wait-for-nodeclaims
+          image: {{ $image | quote }}
+          args:
+            - wait
+            - --for=delete
+            - nodeclaims.karpenter.sh
+            - --selector=karpenter.sh/nodepool=spot
+            - --timeout=1m
