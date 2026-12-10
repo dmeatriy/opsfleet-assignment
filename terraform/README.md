@@ -88,24 +88,7 @@ Expect an empty queue and 102 completed jobs. Check NodeClaims until the last em
 
 The repeat run on December 10, 2026 used KEDA 2.21.1 on EKS 1.37. The EC2 API confirmed that all three worker instances were Graviton Spot (`c9g.large` and `c9gd.large`).
 
-At each checkpoint, the ready-worker count matched the Spot NodeClaim count. Each bar shows that shared count.
-
-```mermaid
----
-config:
-  xyChart:
-    height: 320
-    showDataLabel: true
-    yAxis:
-      showLabel: false
-      showTick: false
----
-xychart-beta
-    title "KEDA and Karpenter scaling checkpoints"
-    x-axis ["Idle before load", "Wave 1 (+12 jobs)", "Wave 2 (+90 jobs)", "Idle after drain"]
-    y-axis "Count per resource type" 0 --> 3
-    bar [0, 1, 3, 0]
-```
+![Ready workers and Spot NodeClaims follow the same four checkpoints from 0 to 1, then 3, then back to 0.](docs/keda-scaling.png)
 
 | Stage | Observed result | Elapsed time |
 | --- | --- | --- |
