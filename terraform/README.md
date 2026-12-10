@@ -16,15 +16,13 @@ export TF_VAR_api_cidrs='["203.0.113.10/32"]'
 export KUBECONFIG="$PWD/opsfleet.kubeconfig"
 
 aws sts get-caller-identity
-tofu -chdir=cluster init
-tofu -chdir=cluster apply
+tofu init
+tofu apply
 aws eks update-kubeconfig --region "$TF_VAR_region" --name "$TF_VAR_cluster_name"
-tofu -chdir=karpenter init
-tofu -chdir=karpenter apply
 kubectl wait --for=condition=Ready ec2nodeclass/spot nodepool/spot --timeout=5m
 ```
 
-The two OpenTofu roots let the EKS API become reachable before the Helm provider installs Karpenter. Keep both local state files until cleanup completes. The defaults use EKS 1.37, Karpenter 1.15.4, and an explicit Amazon Linux 2023 AMI release. To update the versions, check [EKS versions in your region](https://docs.aws.amazon.com/eks/latest/userguide/kubernetes-versions.html) and the [Karpenter compatibility matrix](https://karpenter.sh/docs/upgrading/compatibility/).
+OpenTofu creates the cluster and its system node before installing Karpenter. Keep the local state file until cleanup completes. The defaults use EKS 1.37, Karpenter 1.15.4, and an explicit Amazon Linux 2023 AMI release. To update the versions, check [EKS versions in your region](https://docs.aws.amazon.com/eks/latest/userguide/kubernetes-versions.html) and the [Karpenter compatibility matrix](https://karpenter.sh/docs/upgrading/compatibility/).
 
 ## Run workloads on x86 and Graviton
 
@@ -42,17 +40,17 @@ Both Deployments use the same multi-architecture image. Set `kubernetes.io/arch`
 
 ## Remove the proof of concept
 
-EKS, the system instance, and the NAT gateway incur charges while the environment is idle. Delete the demo and its NodeClaims while the Karpenter controller is still running, then destroy the two OpenTofu roots in reverse order.
+EKS, the system instance, and the NAT gateway incur charges while the environment is idle. Delete the demo and its NodeClaims while the Karpenter controller is still running, then destroy the stack.
 
 ```bash
 kubectl delete namespace opsfleet-demo --ignore-not-found --timeout=3m
 kubectl delete nodepool spot --ignore-not-found --timeout=5m
 kubectl delete nodeclaims -l karpenter.sh/nodepool=spot --ignore-not-found --timeout=5m
-tofu -chdir=karpenter destroy
-tofu -chdir=cluster destroy
+kubectl delete ec2nodeclass spot --ignore-not-found --timeout=5m
+tofu destroy
 ```
 
-After both destroys succeed, confirm the EKS cluster and project-tagged resources are gone, including EC2 instances, volumes, the NAT gateway and its Elastic IP.
+After destruction completes, confirm the EKS cluster and project-tagged resources are gone, including EC2 instances, volumes, the NAT gateway and its Elastic IP.
 
 ```bash
 aws eks list-clusters --region "$TF_VAR_region" \
