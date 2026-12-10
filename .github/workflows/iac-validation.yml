@@ -1,0 +1,73 @@
+name: IaC validation
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - terraform/**
+      - .github/workflows/iac-validation.yml
+  pull_request:
+    paths:
+      - terraform/**
+      - .github/workflows/iac-validation.yml
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    name: ${{ matrix.name }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: OpenTofu
+            cli: tofu
+            version: 1.13.11
+          - name: Terraform
+            cli: terraform
+            version: 1.17.3
+    defaults:
+      run:
+        working-directory: terraform
+    env:
+      IAC_CLI: ${{ matrix.cli }}
+      TF_IN_AUTOMATION: 'true'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install OpenTofu
+        if: matrix.cli == 'tofu'
+        uses: opentofu/setup-opentofu@a1320f892987e89d278cc92dc5adc984fb93aca4 # v2.0.2
+        with:
+          tofu_version: ${{ matrix.version }}
+          tofu_wrapper: false
+
+      - name: Install Terraform
+        if: matrix.cli == 'terraform'
+        uses: hashicorp/setup-terraform@dfe3c3f87815947d99a8997f908cb6525fc44e9e # v4.0.1
+        with:
+          terraform_version: ${{ matrix.version }}
+          terraform_wrapper: false
+
+      - name: Check formatting
+        run: |
+          "$IAC_CLI" fmt -check -diff -recursive
+
+      - name: Select the OpenTofu lock file
+        if: matrix.cli == 'tofu'
+        run: cp .opentofu.lock.hcl .terraform.lock.hcl
+
+      - name: Initialize with locked dependencies
+        run: |
+          sha256sum .terraform.lock.hcl > "$RUNNER_TEMP/iac-lock.sha256"
+          "$IAC_CLI" init -backend=false -input=false -lockfile=readonly -no-color
+          sha256sum --check "$RUNNER_TEMP/iac-lock.sha256"
+
+      - name: Validate configuration
+        run: |
+          "$IAC_CLI" validate -no-color
