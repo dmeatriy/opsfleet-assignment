@@ -1,0 +1,83 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="430" viewBox="0 0 1080 430"
+     role="img" aria-labelledby="title description">
+  <title id="title">Production cost and PostgreSQL recovery options</title>
+  <desc id="description">Monthly estimates for selected production resources. Lean uses a single database
+    writer. Balanced adds a standby in a second zone for automatic failover. Both copy backups to Ireland.
+    Warm standby runs two EKS clusters and replicates Aurora asynchronously from Frankfurt to Ireland.
+    Only Frankfurt accepts writes during normal operation.</desc>
+  <defs>
+    <style>
+      text { font-family: "Segoe UI", Arial, sans-serif; fill: #142e49 }
+      .canvas { fill: white }
+      .row { fill: #f3f8fc; stroke: #b3c9db; stroke-width: 1.5 }
+      .chosen { fill: #e2f6f2; stroke: #429482; stroke-width: 2 }
+      .heading { font-size: 16px; font-weight: 700; letter-spacing: 1.3px; fill: #42617c }
+      .profile { font-size: 23px; font-weight: 700 }
+      .cost { font-size: 26px; font-weight: 700; fill: #305a7f }
+      .main { font-size: 21px; font-weight: 600 }
+      .detail { font-size: 19px; fill: #3d576e }
+      .transfer { font-size: 17px; font-weight: 600; text-anchor: middle; fill: #305a7f }
+      .tag { font-size: 15px; font-weight: 700; letter-spacing: 1px; fill: #086556 }
+      .rule { stroke: #adbfce; stroke-width: 1.5 }
+      .line { stroke: #305a7f; fill: none; stroke-width: 2.6; marker-end: url(#tip) }
+      .tip { fill: #305a7f }
+      @media (prefers-color-scheme: dark) {
+        .canvas { fill: #0d1117 }
+        .row { fill: #101c29; stroke: #496783 }
+        .chosen { fill: #10302f; stroke: #55b7a6 }
+        text { fill: #f1f6fc }
+        .heading, .detail, .transfer { fill: #c2d7eb }
+        .cost { fill: #aed6fc }
+        .tag { fill: #84e6d2 }
+        .rule { stroke: #496783 }
+        .line { stroke: #8abbe4 }
+        .tip { fill: #8abbe4 }
+      }
+    </style>
+    <marker id="tip" orient="auto" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="5" markerHeight="5">
+      <path class="tip" d="M0 0 10 5 0 10Z"/>
+    </marker>
+  </defs>
+  <rect class="canvas" width="1080" height="430" rx="14"/>
+  <text class="heading" x="33" y="30">MONTHLY ESTIMATE</text>
+  <text class="heading" x="272" y="30">FRANKFURT · PRIMARY</text>
+  <text class="heading" x="761" y="30">IRELAND · RECOVERY</text>
+
+  <rect class="row" x="10" y="48" width="1060" height="114" rx="12"/>
+  <text class="profile" x="33" y="96">Lean</text>
+  <text class="cost" x="33" y="131">$519</text>
+  <path class="rule" d="M245 65V145"/>
+  <text class="main" x="272" y="84">Single-AZ RDS</text>
+  <text class="detail" x="272" y="111">One writer, no standby</text>
+  <text class="detail" x="272" y="138">EKS · 2 × c7g.large</text>
+  <text class="transfer" x="649" y="94">Backups</text>
+  <path class="line" stroke-dasharray="7 5" d="M564 109H734"/>
+  <text class="main" x="761" y="99">Rebuild on demand</text>
+  <text class="detail" x="761" y="128">Restore DB, provision EKS</text>
+
+  <rect class="chosen" x="10" y="175" width="1060" height="114" rx="12"/>
+  <text class="tag" x="33" y="204">RECOMMENDED</text>
+  <text class="profile" x="33" y="236">Balanced</text>
+  <text class="cost" x="33" y="269">$612</text>
+  <path class="rule" d="M245 192V272"/>
+  <text class="main" x="272" y="211">Multi-AZ RDS</text>
+  <text class="detail" x="272" y="238">Writer + sync standby</text>
+  <text class="detail" x="272" y="265">EKS · 2 × m7g.large</text>
+  <text class="transfer" x="649" y="221">Backups</text>
+  <path class="line" stroke-dasharray="7 5" d="M564 236H734"/>
+  <text class="main" x="761" y="226">Rebuild on demand</text>
+  <text class="detail" x="761" y="255">Restore DB, provision EKS</text>
+
+  <rect class="row" x="10" y="302" width="1060" height="114" rx="12"/>
+  <text class="profile" x="33" y="350">Warm standby</text>
+  <text class="cost" x="33" y="385">$1,871</text>
+  <path class="rule" d="M245 319V399"/>
+  <text class="main" x="272" y="338">Aurora PostgreSQL</text>
+  <text class="detail" x="272" y="365">Writer + reader</text>
+  <text class="detail" x="272" y="392">EKS · 2 × m7g.large</text>
+  <text class="transfer" x="649" y="348">Async replication</text>
+  <path class="line" d="M564 363H734"/>
+  <text class="main" x="761" y="338">Aurora secondary</text>
+  <text class="detail" x="761" y="365">Two readers until promotion</text>
+  <text class="detail" x="761" y="392">EKS · 2 × m7g.large</text>
+</svg>

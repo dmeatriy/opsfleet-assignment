@@ -1,0 +1,206 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink"
+     width="1080" height="1160" viewBox="0 0 1080 1160" role="img" aria-labelledby="title description">
+  <title id="title">Innovate Inc. production architecture</title>
+  <desc id="description">CloudFront and WAF receive browser requests. Private S3 serves React.
+    An internal ALB forwards API requests to Flask on EKS across two Availability Zones in Frankfurt.
+    Start with EKS Auto Mode. Self-managed Karpenter is an alternative for node provisioning.
+    A CPU-based HPA scales Flask across both zones. Either option supports KEDA for future workers.
+    Both zones connect to the RDS PostgreSQL writer. Its standby replicates synchronously.
+    RDS copies snapshots and transaction logs asynchronously to Ireland for disaster recovery.
+    Innovate Inc. needs to confirm whether private workloads require public endpoints.
+    Option A uses private AWS endpoints without NAT. Option B uses a Regional NAT Gateway for external APIs.
+    In both designs EKS Capability for Argo CD reads GitHub outside the workload VPC.</desc>
+  <defs>
+    <style>
+      text { font-family: "Segoe UI", Arial, sans-serif; fill: #142e49 }
+      .name { font-size: 23px; font-weight: 700 }
+      .detail { font-size: 19px; fill: #3d576e }
+      .label { font-size: 18px; font-weight: 600; fill: #375670; text-anchor: middle }
+      .region { font-size: 16px; font-weight: 700; letter-spacing: 1.5px; fill: #42617c }
+      .zone { font-size: 17px; font-weight: 700; fill: #43617b }
+      .card { fill: #ffffff; stroke: #b3c6d6; stroke-width: 1.6 }
+      .az { fill: #edf4fa; stroke: #b6cadb; stroke-width: 1.5; stroke-dasharray: 6 5 }
+      .request { fill: none; stroke: #305a7f; stroke-width: 2.6; marker-end: url(#arrow) }
+      .copy { fill: none; stroke: #087e77; stroke-width: 2.6; stroke-dasharray: 7 5; marker-end: url(#teal) }
+      .replication { font-size: 18px; font-weight: 600; fill: #076961; text-anchor: middle }
+      .icon { fill: none; stroke: currentColor; stroke-width: 2.3; stroke-linecap: round; stroke-linejoin: round }
+      .option { font-weight: 700; font-size: 20px; text-anchor: middle }
+      .pending { fill: #92510c; font-size: 16px; font-weight: 700; letter-spacing: 1.2px }
+      .divider { stroke: #c8d6e3; stroke-width: 1.5 }
+      @media (prefers-color-scheme: dark) {
+        .canvas { fill: #0d1117 }
+        .vpc { fill: #101c29; stroke: #496783 }
+        .az { fill: #152538; stroke: #4a6a88 }
+        .card, .alb { fill: #192e45; stroke: #5b7c99 }
+        .edge { fill: #1e4b74; stroke: #76b2dd }
+        .backup { fill: #10302f; stroke: #388c82 }
+        text { fill: #f1f6fc }
+        .detail, .region, .label, .zone { fill: #c2d7eb }
+        .request, .branch { stroke: #8abbe4 }
+        #arrow path, .junction { fill: #8abbe4 }
+        .copy { stroke: #65cebd }
+        #teal path, .replication { fill: #65cebd }
+        .browser, .balancer { color: #a1ceef }
+        .bucket { color: #65cebd }
+        .compute { fill: #203e62 }
+        .storage { fill: #123e40 }
+        #pod { color: #a7d4ff }
+        #db { color: #82e0cf }
+        .pending { fill: #f1bf7a }
+        .divider { stroke: #415a72 }
+      }
+    </style>
+    <marker id="arrow" orient="auto" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="5" markerHeight="5">
+      <path fill="#305a7f" d="M0 0 10 5 0 10Z"/>
+    </marker>
+    <marker id="teal" orient="auto" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="5" markerHeight="5">
+      <path fill="#087e77" d="M0 0 10 5 0 10Z"/>
+    </marker>
+    <g id="pod" class="icon">
+      <path d="M20 2 36 11V29L20 38 4 29V11Z M4 11 20 20 36 11 M20 20V38 M12 6.5 28 15.5"/>
+    </g>
+    <g id="db" class="icon">
+      <ellipse cx="20" cy="8" rx="15" ry="6"/>
+      <path d="M5 8V32C5 40 35 40 35 32V8 M5 20C5 28 35 28 35 20"/>
+    </g>
+    <g id="flask">
+      <rect class="card" width="358" height="86" rx="10"/>
+      <rect class="compute" x="16" y="15" width="56" height="56" rx="11" fill="#e4efff"/>
+      <use xlink:href="#pod" x="24" y="23" color="#275dae"/>
+      <text x="88" y="38" class="name">Flask API</text>
+      <text x="88" y="64" class="detail">Amazon EKS · Gunicorn</text>
+    </g>
+    <g id="postgres">
+      <rect class="card" width="358" height="86" rx="10"/>
+      <rect class="storage" x="16" y="15" width="56" height="56" rx="11" fill="#dff5ef"/>
+      <use xlink:href="#db" x="24" y="23" color="#07756e"/>
+      <text x="88" y="38" class="name">RDS for PostgreSQL</text>
+    </g>
+  </defs>
+
+  <rect class="canvas" width="1080" height="1160" rx="14" fill="#fff"/>
+
+  <!-- Browser, edge and static content -->
+  <g transform="translate(28 26)">
+    <rect class="card" width="230" height="92" rx="12"/>
+    <g transform="translate(21 26)" class="icon browser" color="#305a7f">
+      <rect x="1" y="4" width="38" height="32" rx="4"/>
+      <path d="M1 14H39 M7 9H8 M13 9H14 M19 9H20"/>
+    </g>
+    <text x="78" y="41" class="name">Browser</text>
+    <text x="78" y="68" class="detail">React SPA</text>
+  </g>
+  <path d="M258 72H377" class="request"/>
+  <text x="318" y="58" class="label">HTTPS</text>
+  <g transform="translate(380 26)">
+    <rect class="edge" width="320" height="92" rx="12" fill="#163858"/>
+    <g transform="translate(22 26)" class="icon" color="#80dfd0">
+      <path d="M20 1 36 7V18C36 28 29 35 20 39 11 35 4 28 4 18V7Z M12 19 18 25 29 13"/>
+    </g>
+    <text x="80" y="41" class="name" style="fill:white">CloudFront + WAF</text>
+    <text x="80" y="68" class="detail" style="fill:#d4e7f7">app.example.com</text>
+  </g>
+  <path d="M700 72H819" class="request"/>
+  <text x="760" y="58" class="label">OAC</text>
+  <g transform="translate(822 26)">
+    <rect class="card" width="230" height="92" rx="12"/>
+    <g transform="translate(19 26)" class="icon bucket" color="#07756e">
+      <ellipse cx="20" cy="8" rx="17" ry="6"/>
+      <path d="M3 8 8 33C10 39 30 39 32 33L37 8 M9 13Q20 36 31 13"/>
+    </g>
+    <text x="75" y="41" class="name">Private S3</text>
+    <text x="75" y="68" class="detail">React assets</text>
+  </g>
+
+  <!-- Production VPC. Both zones belong to one EKS cluster and one RDS deployment. -->
+  <rect class="vpc" x="28" y="176" width="1024" height="566" rx="16" fill="#f8fbfd" stroke="#93aec5" stroke-width="1.8"/>
+  <text x="56" y="215" class="region">PRODUCTION VPC</text>
+  <text x="56" y="244" class="detail">Frankfurt · eu-central-1</text>
+  <text x="56" y="270" class="detail">One cluster across two AZs</text>
+  <text x="758" y="215" class="region">NODE PROVISIONING</text>
+  <text x="758" y="244" class="detail" font-weight="700">EKS Auto Mode at launch</text>
+  <text x="758" y="270" class="detail">or self-managed Karpenter</text>
+  <path d="M540 118V196" class="request"/>
+  <text x="558" y="153" class="detail">/api and /api/* · caching disabled</text>
+  <g transform="translate(352 199)">
+    <rect class="alb" width="376" height="80" rx="11" fill="#fff" stroke="#6388aa" stroke-width="1.8"/>
+    <g transform="translate(32 20)" class="icon balancer" color="#305a7f">
+      <circle cx="20" cy="6" r="5"/>
+      <path d="M20 11V20 M6 29V20H34V29"/>
+      <circle cx="6" cy="34" r="5"/>
+      <circle cx="34" cy="34" r="5"/>
+    </g>
+    <text x="94" y="35" class="name">Internal ALB</text>
+    <text x="94" y="61" class="detail">VPC origin · HTTPS 443</text>
+  </g>
+  <rect x="52" y="333" width="406" height="344" rx="13" class="az"/>
+  <rect x="622" y="333" width="406" height="344" rx="13" class="az"/>
+  <text x="75" y="363" class="zone">Availability Zone A</text>
+  <text x="645" y="363" class="zone">Availability Zone B</text>
+  <path d="M540 279V307H267Q255 307 255 319V378" class="request"/>
+  <path d="M540 307H813Q825 307 825 319V378" class="request"/>
+  <circle class="junction" cx="540" cy="307" r="4.5" fill="#305a7f"/>
+  <text x="540" y="337" class="label">HTTPS 8443</text>
+  <use xlink:href="#flask" x="76" y="381"/>
+  <use xlink:href="#flask" x="646" y="381"/>
+
+  <!-- Only the current writer receives application connections. -->
+  <path class="branch" d="M825 467V504Q825 516 813 516H255" fill="none" stroke="#305a7f" stroke-width="2.6"/>
+  <path d="M255 467V563" class="request"/>
+  <circle class="junction" cx="255" cy="516" r="4.5" fill="#305a7f"/>
+  <text x="540" y="502" class="label">RDS endpoint</text>
+  <text x="540" y="543" class="label">TLS 5432</text>
+  <use xlink:href="#postgres" x="76" y="566"/>
+  <use xlink:href="#postgres" x="646" y="566"/>
+  <text x="164" y="630" class="detail">Primary · read/write</text>
+  <text x="734" y="630" class="detail">Standby · failover only</text>
+  <path d="M434 609H643" class="copy"/>
+  <text x="540" y="595" class="replication">Synchronous</text>
+  <text x="540" y="637" class="replication">replication</text>
+
+  <text x="647" y="717" class="label">CPU-based HPA · 2–8 Flask pods across both zones · Optional KEDA for workers</text>
+
+  <!-- Managed backup replication is independent of the application request path. -->
+  <path d="M255 652V783" class="copy"/>
+  <g transform="translate(0 40)">
+  <rect class="backup" x="76" y="746" width="358" height="84" rx="11" fill="#eff9f6" stroke="#93c8bb" stroke-width="1.5"/>
+  <text x="255" y="781" class="name" text-anchor="middle">RDS automated backups</text>
+  <text x="255" y="808" class="detail" text-anchor="middle">Snapshots and transaction logs</text>
+  <path d="M434 788H643" class="copy"/>
+  <text x="540" y="774" class="replication">Asynchronous</text>
+  <text x="540" y="816" class="replication">copy</text>
+  <rect class="backup" x="646" y="746" width="358" height="84" rx="11" fill="#eff9f6" stroke="#93c8bb" stroke-width="1.5"/>
+  <text x="825" y="781" class="name" text-anchor="middle">Ireland · eu-west-1</text>
+  <text x="825" y="808" class="detail" text-anchor="middle">Encrypted copies for restore</text>
+
+  <!-- Separate from inbound requests and backup replication. Only one option is assumed at a time. -->
+  <path class="divider" d="M28 856H1052"/>
+  <text x="38" y="899" class="name">Do private workloads need internet access?</text>
+  <text x="1042" y="898" class="pending" text-anchor="end">AWAITING CLIENT INPUT</text>
+
+  <rect class="az" x="38" y="945" width="225" height="92" rx="11"/>
+  <text x="150" y="984" class="option">Outbound calls</text>
+  <text x="150" y="1012" class="detail" text-anchor="middle">Flask and jobs</text>
+  <path class="request" d="M263 991H300V963Q300 951 312 951H346"/>
+  <path class="request" d="M300 991V1019Q300 1031 312 1031H346"/>
+  <circle class="junction" cx="300" cy="991" r="4.5" fill="#305a7f"/>
+
+  <rect class="card" x="349" y="922" width="340" height="58" rx="10"/>
+  <rect class="compute" x="361" y="932" width="38" height="38" rx="8" fill="#e4efff"/>
+  <text x="380" y="958" class="option">A</text>
+  <text x="539" y="958" class="option">Private endpoints</text>
+  <path class="request" d="M689 951H744"/>
+  <text x="761" y="945" class="label" style="text-anchor:start">Private services only</text>
+  <text x="761" y="970" class="detail">No internet route or NAT</text>
+
+  <rect class="card" x="349" y="1002" width="340" height="58" rx="10"/>
+  <rect class="compute" x="361" y="1012" width="38" height="38" rx="8" fill="#e4efff"/>
+  <text x="380" y="1038" class="option">B</text>
+  <text x="539" y="1038" class="option">Regional NAT Gateway</text>
+  <path class="request" d="M689 1031H744"/>
+  <text x="761" y="1025" class="label" style="text-anchor:start">External APIs required</text>
+  <text x="761" y="1050" class="detail">Filter destinations separately</text>
+
+  <text x="540" y="1097" class="detail" text-anchor="middle">In both designs, EKS Capability for Argo CD reads GitHub outside the workload VPC.</text>
+  </g>
+</svg>

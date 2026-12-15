@@ -1,0 +1,81 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="436" viewBox="0 0 1080 436"
+     role="img" aria-labelledby="title description">
+  <title id="title">GitHub Actions and EKS Capability for Argo CD</title>
+  <desc id="description">GitHub Actions publishes artifacts to ECR and S3 and proposes an image digest
+    in the configuration repository. AWS runs Argo CD outside the workload VPC and reads GitHub
+    through AWS CodeConnections. Argo CD syncs the approved revision to the private Kubernetes API.
+    EKS nodes pull the image from ECR. Operators use a separate private Argo CD endpoint.</desc>
+  <defs>
+    <style>
+      text { font-family: "Segoe UI", Arial, sans-serif; fill: #142e49; text-anchor: middle }
+      .canvas { fill: white }
+      .vpc { fill: #f3f8fc; stroke: #93aec5; stroke-width: 1.6; stroke-dasharray: 7 5 }
+      .card { fill: #fff; stroke: #a6bdcf; stroke-width: 1.6 }
+      .a { fill: #e4efff; stroke: #80a5d0; stroke-width: 1.6 }
+      .b { fill: #e2f6f2; stroke: #68a89a; stroke-width: 1.6 }
+      .heading { font-size: 16px; font-weight: 700; letter-spacing: 1.4px; fill: #42617c }
+      .main { font-size: 22px; font-weight: 700 }
+      .detail { font-size: 19px; fill: #3d576e }
+      .label { font-size: 18px; font-weight: 600; fill: #305a7f }
+      .line { stroke: #305a7f; fill: none; stroke-width: 2.6; marker-end: url(#tip) }
+      .join { fill: #305a7f }
+      .separator { stroke: #c8d6e3; stroke-width: 1.5 }
+      @media (prefers-color-scheme: dark) {
+        .canvas { fill: #0d1117 }
+        .vpc { fill: #101c29; stroke: #496783 }
+        .card { fill: #192e45; stroke: #5b7c99 }
+        .a { fill: #1e4066; stroke: #76b2dd }
+        .b { fill: #10302f; stroke: #55b7a6 }
+        text { fill: #f1f6fc }
+        .heading, .detail, .label { fill: #c2d7eb }
+        .line { stroke: #8abbe4 }
+        .join { fill: #8abbe4 }
+        .separator { stroke: #415a72 }
+      }
+    </style>
+    <marker id="tip" orient="auto" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="5" markerHeight="5">
+      <path class="join" d="M0 0 10 5 0 10Z"/>
+    </marker>
+  </defs>
+  <rect class="canvas" width="1080" height="436" rx="14"/>
+  <rect class="vpc" x="797" y="18" width="269" height="346" rx="15"/>
+  <text class="heading" x="139" y="54">GITHUB</text>
+  <text class="heading" x="540" y="54">AWS MANAGED SERVICES</text>
+  <text class="heading" x="931" y="54">PRIVATE EKS CLUSTER</text>
+
+  <!-- CI publishes immutable artifacts. EKS nodes initiate the image pull. -->
+  <rect class="card" x="22" y="80" width="234" height="108" rx="11"/>
+  <text class="main" x="139" y="126">GitHub Actions</text>
+  <text class="detail" x="139" y="155">Test and build</text>
+  <path class="line" d="M256 134H368"/>
+  <text class="label" x="312" y="120">Publish</text>
+  <text class="detail" x="312" y="161">OIDC</text>
+  <rect class="a" x="372" y="80" width="336" height="108" rx="11"/>
+  <text class="main" x="540" y="126">ECR and S3</text>
+  <text class="detail" x="540" y="155">Image, chart and React bundle</text>
+  <path class="line" d="M816 134H712"/>
+  <text class="label" x="752" y="120">ECR pull</text>
+  <rect class="card" x="816" y="80" width="231" height="108" rx="11"/>
+  <text class="main" x="931" y="126">Worker nodes</text>
+  <text class="detail" x="931" y="155">Run Flask pods</text>
+
+  <!-- The capability polls an approved repository from the AWS control plane. -->
+  <path class="line" d="M139 188V238"/>
+  <text class="label" x="156" y="220" style="text-anchor:start">Pull request</text>
+  <rect class="card" x="22" y="242" width="234" height="100" rx="11"/>
+  <text class="main" x="139" y="283">Config repository</text>
+  <text class="detail" x="139" y="313">Approved digest</text>
+  <path class="line" d="M372 292H260"/>
+  <text class="label" x="314" y="279">Git pull</text>
+  <rect class="b" x="372" y="242" width="336" height="100" rx="11"/>
+  <text class="main" x="540" y="283">EKS Capability for Argo CD</text>
+  <text class="detail" x="540" y="313">GitHub via AWS CodeConnections</text>
+  <path class="line" d="M708 292H812"/>
+  <text class="label" x="762" y="279">Sync</text>
+  <rect class="card" x="816" y="242" width="231" height="100" rx="11"/>
+  <text class="main" x="931" y="283">Kubernetes API</text>
+  <text class="detail" x="931" y="313">Private endpoint</text>
+
+  <path class="separator" d="M24 384H1056"/>
+  <text class="detail" x="540" y="416">Operators access the Argo CD UI and API through PrivateLink with IAM Identity Center.</text>
+</svg>

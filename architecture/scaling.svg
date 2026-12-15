@@ -1,0 +1,80 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="456" viewBox="0 0 1080 456"
+     role="img" aria-labelledby="title description">
+  <title id="title">Scaling pods and nodes on Amazon EKS</title>
+  <desc id="description">At launch a CPU-based HPA keeps two to eight Flask pods running.
+    Future queue workers could scale to zero with KEDA and its generated HPA.
+    Either workload can trigger EC2 provisioning if pods cannot fit. Start with EKS Auto Mode.
+    Self-managed Karpenter is an alternative for custom node images. Both support KEDA.</desc>
+  <defs>
+    <style>
+      text { font-family: "Segoe UI", Arial, sans-serif; text-anchor: middle; fill: #142e49 }
+      .canvas { fill: white }
+      .header { font-size: 17px; font-weight: 700; letter-spacing: 1.5px; text-anchor: start; fill: #42617c }
+      .main { font-size: 22px; font-weight: 650 }
+      .detail { font-size: 19px; fill: #415c74 }
+      .card { stroke: #b3c6d6; stroke-width: 1.6; fill: #f8fbfd }
+      .proposed { fill: #e4efff; stroke: #80a5d0; stroke-width: 1.6 }
+      .future { fill: #eff9f6; stroke: #68a89a; stroke-width: 1.6; stroke-dasharray: 7 4 }
+      .arrow { fill: none; stroke: #305a7f; stroke-width: 2.5; marker-end: url(#tip) }
+      .joint { fill: #305a7f }
+      .divider { stroke: #c8d6e3; stroke-width: 1.5 }
+      @media (prefers-color-scheme: dark) {
+        .canvas { fill: #0d1117 }
+        text { fill: #f1f6fc }
+        .header, .detail { fill: #c2d7eb }
+        .card { fill: #152538; stroke: #4a6a88 }
+        .proposed { fill: #1e4066; stroke: #76b2dd }
+        .future { fill: #10302f; stroke: #55b7a6 }
+        .arrow { stroke: #8abbe4 }
+        .joint { fill: #8abbe4 }
+        .divider { stroke: #415a72 }
+      }
+    </style>
+    <marker id="tip" orient="auto" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="5" markerHeight="5">
+      <path class="joint" d="M0 0 10 5 0 10Z"/>
+    </marker>
+  </defs>
+  <rect class="canvas" width="1080" height="456" rx="14"/>
+  <text class="header" x="26" y="32">POD SCALING</text>
+  <rect class="card" x="26" y="50" width="248" height="66" rx="10"/>
+  <text class="main" x="150" y="91">CPU utilization</text>
+  <path class="arrow" d="M274 83H344"/>
+  <rect class="proposed" x="348" y="50" width="384" height="66" rx="10"/>
+  <text class="main" x="540" y="91">Horizontal Pod Autoscaler</text>
+  <path class="arrow" d="M732 83H802"/>
+  <rect class="proposed" x="806" y="50" width="248" height="66" rx="10"/>
+  <text class="main" x="930" y="78">Flask API</text>
+  <text class="detail" x="930" y="103">2–8 pods at launch</text>
+
+  <rect class="future" x="26" y="132" width="248" height="66" rx="10"/>
+  <text class="main" x="150" y="173">Queue depth</text>
+  <path class="arrow" d="M274 165H344"/>
+  <rect class="future" x="348" y="132" width="384" height="66" rx="10"/>
+  <text class="main" x="540" y="173">KEDA + generated HPA</text>
+  <path class="arrow" d="M732 165H802"/>
+  <rect class="future" x="806" y="132" width="248" height="66" rx="10"/>
+  <text class="main" x="930" y="160">Optional workers</text>
+  <text class="detail" x="930" y="185">Zero pods when idle</text>
+
+  <path class="divider" d="M26 222H1054"/>
+  <text class="header" x="26" y="258">NODE CAPACITY</text>
+  <rect class="card" x="26" y="310" width="248" height="86" rx="10"/>
+  <text class="main" x="150" y="347">Pending pods</text>
+  <text class="detail" x="150" y="374">Insufficient capacity</text>
+  <path class="arrow" d="M274 353H311V304H344"/>
+  <path class="arrow" d="M311 353V402H344"/>
+  <circle class="joint" cx="311" cy="353" r="4"/>
+  <rect class="proposed" x="348" y="274" width="384" height="60" rx="10"/>
+  <text class="main" x="540" y="300">EKS Auto Mode</text>
+  <text class="detail" x="540" y="323">Recommended at launch</text>
+  <text class="detail" x="540" y="359">or</text>
+  <rect class="card" x="348" y="372" width="384" height="60" rx="10"/>
+  <text class="main" x="540" y="398">Self-managed Karpenter</text>
+  <text class="detail" x="540" y="421">For custom images or rollout control</text>
+  <path class="arrow" d="M732 304H769V353H802"/>
+  <path class="arrow" d="M732 402H769V353H802"/>
+  <circle class="joint" cx="769" cy="353" r="4"/>
+  <rect class="card" x="806" y="310" width="248" height="86" rx="10"/>
+  <text class="main" x="930" y="347">New EC2 nodes</text>
+  <text class="detail" x="930" y="374">Fit pending pods</text>
+</svg>
